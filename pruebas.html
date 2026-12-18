@@ -82,7 +82,12 @@
     escena.irA(0.5);
     comprobar('Inicio inclusivo', alto(), '20px');
     comprobar('Longitud normalizada', linea.getAttribute('pathLength'), '1');
+    comprobar('Patrón normalizado', linea.style.strokeDasharray, 1);
+    const cambiosTrazo = new MutationObserver(() => {});
+    cambiosTrazo.observe(linea, { attributes: true, attributeFilter: ['pathLength'] });
     comprobar('Trazo con curva propia', linea.style.strokeDashoffset, 0.75);
+    comprobar('Longitud escrita una sola vez', cambiosTrazo.takeRecords().length, 0);
+    cambiosTrazo.disconnect();
     escena.irA(0.45);
     comprobar('Pausa entre pistas', alto(), '10px');
     escena.irA(0.4);
@@ -97,6 +102,59 @@
     comprobar('Tercer punto a medias', puntos[2].style.opacity, 0.5);
     escena.irA(2);
     comprobar('Progreso limitado', escena.progreso, 1);
+    comprobar('Raíz de la escena', escena.raiz, raiz);
+
+    function rechaza(nombre, etiqueta, crear) {
+      let mensaje = '';
+      try {
+        crear();
+      } catch (error) {
+        if (error instanceof Error) mensaje = error.message;
+      }
+      comprobar(nombre, mensaje.startsWith(etiqueta + ' 1: '), true);
+    }
+
+    const pista = { desde: 0, hasta: 1, propiedad: 'escala', de: 1, a: 2 };
+    const errores = [
+      ['sin desde', { desde: undefined }], ['sin hasta', { hasta: undefined }],
+      ['desde infinito', { desde: Infinity }], ['hasta no numérico', { hasta: NaN }],
+      ['desde como texto', { desde: '0' }], ['hasta como texto', { hasta: '1' }],
+      ['intervalo inverso', { hasta: -1 }], ['curva desconocida', { curva: 'constructor' }]
+    ];
+    for (const [nombre, cambio] of errores) {
+      rechaza('Pista ' + nombre, 'Pista', () => crearEscena(raiz, [pista, { ...pista, ...cambio }]));
+    }
+    for (const [nombre, datos] of [
+      ['Pista nula', null],
+      ['Propiedad desconocida', { ...pista, propiedad: 'opacity' }],
+      ['Dos acciones', { ...pista, alAvanzar() {} }],
+      ['Sin acción', { desde: 0, hasta: 1 }],
+      ['Acción inválida', { desde: 0, hasta: 1, alAvanzar: 2 }]
+    ]) {
+      rechaza(nombre, 'Pista', () => crearEscena(raiz, [pista, datos]));
+    }
+
+    const avisos = [];
+    const avisar = console.warn;
+    try {
+      console.warn = mensaje => avisos.push(mensaje);
+      crearEscena(raiz, [
+        { ...pista, objetivo: '.ausente' },
+        { ...pista, objetivo: 'i', a: 5, escalon: 0.25, curva: 'lineal' }
+      ]);
+    } finally {
+      console.warn = avisar;
+    }
+    comprobar('Aviso de selector', avisos[0]?.includes('Pista 0: sin coincidencias para .ausente'), true);
+    comprobar('Aviso de escalón', avisos[1]?.startsWith('Pista 1:') && avisos[1].endsWith('valor en 1: 3'), true);
+    comprobar('Sin avisos adicionales', avisos.length, 2);
+
+    linea.style.transformOrigin = '10px 15px';
+    crearEscena(raiz, [{ ...pista, objetivo: 'svg, path' }]);
+    const estiloSVG = raiz.querySelector('svg').style;
+    comprobar('Caja de la figura', estiloSVG.transformBox, 'fill-box');
+    comprobar('Origen centrado', ['center', 'center center'].includes(estiloSVG.transformOrigin), true);
+    comprobar('Origen explícito', linea.style.transformOrigin, '10px 15px');
 
     const total = lista.childElementCount;
     document.querySelector('p').textContent = `${total - fallos} de ${total} correctas · ${fallos} fallos`;

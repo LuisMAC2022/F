@@ -32,7 +32,6 @@ h1 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; letter-spacing: -.05em
 figure { background: #182338; color: #fffdf5; border-radius: 1rem; }
 figure div { padding: 1rem 6%; border-top: 1px solid #ffffff30; }
 svg { display: block; width: 100%; max-height: 48vh; }
-rect { transform-box: fill-box; transform-origin: center; }
 
 button {
   font: inherit;

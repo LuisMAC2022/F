@@ -1,5 +1,4 @@
 import { limitar } from './matematicas.js';
-import { raices } from './escena.js';
 
 function vigilarMovimiento(escena, activar, suspender) {
   const preferencia = matchMedia('(prefers-reduced-motion: reduce)');
@@ -112,7 +111,7 @@ export function conReloj(escena, { duracion = 6, repetir = false } = {}) {
   function activar() {
     activo = true;
     irA(segundos);
-    observador.observe(raices.get(escena));
+    observador.observe(escena.raiz);
     document.addEventListener('visibilitychange', sincronizar);
   }
 

@@ -1,26 +1,73 @@
 import { curvas, limitar, mezclar, tramo } from './matematicas.js';
 
-// El reloj necesita observar la raíz sin ampliar la interfaz de la escena.
-export const raices = new WeakMap();
+const transformaciones = ['x', 'y', 'escala', 'giro'];
+
+export function validarTramo({ desde, hasta, curva = 'salida' }, etiqueta) {
+  if (!Number.isFinite(desde)) throw new Error(etiqueta + 'desde debe ser finito');
+  if (!Number.isFinite(hasta)) throw new Error(etiqueta + 'hasta debe ser finito');
+  if (hasta < desde) throw new Error(etiqueta + 'hasta es menor que desde');
+  if (typeof curva === 'function') return curva;
+  if (typeof curva !== 'string' || !Object.hasOwn(curvas, curva)) {
+    throw new Error(etiqueta + 'curva desconocida ' + curva);
+  }
+  return curvas[curva];
+}
+
+function validarPista(pista, etiqueta) {
+  if (!pista || typeof pista !== 'object') throw new Error(etiqueta + 'se esperaba una pista');
+  const { propiedad, alAvanzar } = pista;
+  if (('propiedad' in pista) === ('alAvanzar' in pista)) {
+    throw new Error(etiqueta + 'indica solo una de propiedad o alAvanzar');
+  }
+  if ('alAvanzar' in pista) {
+    if (typeof alAvanzar !== 'function') throw new Error(etiqueta + 'alAvanzar debe ser función');
+  } else if (![...transformaciones, 'opacidad', 'trazo'].includes(propiedad)
+      && !(typeof propiedad === 'string' && propiedad.startsWith('--'))) {
+    throw new Error(etiqueta + 'propiedad desconocida ' + propiedad);
+  }
+  return validarTramo(pista, etiqueta);
+}
+
+function prepararEstilo(elemento, propiedad) {
+  const estilo = elemento.style;
+  if (propiedad === 'trazo') {
+    elemento.setAttribute('pathLength', '1');
+    estilo.strokeDasharray = '1';
+  }
+  if (elemento instanceof SVGElement && transformaciones.includes(propiedad) && !estilo.transformOrigin) {
+    estilo.transformBox = 'fill-box';
+    estilo.transformOrigin = 'center';
+  }
+}
 
 function preparar(raiz, pistas) {
   const grupos = new Map();
-  for (const pista of pistas) {
+  for (const [numero, pista] of pistas.entries()) {
+    const etiqueta = `Pista ${numero}: `;
+    const suavizar = validarPista(pista, etiqueta);
     const elementos = pista.objetivo ? raiz.querySelectorAll(pista.objetivo) : [raiz];
+    if (!elementos.length) console.warn(etiqueta + 'sin coincidencias para ' + pista.objetivo);
     elementos.forEach((elemento, indice) => {
       if (!grupos.has(elemento)) grupos.set(elemento, new Map());
       const propiedades = grupos.get(elemento);
       // Cada función puede dibujar algo distinto en el mismo elemento.
       const clave = pista.alAvanzar ? pista : pista.propiedad;
-      if (!propiedades.has(clave)) propiedades.set(clave, []);
+      if (!propiedades.has(clave)) {
+        prepararEstilo(elemento, pista.propiedad);
+        propiedades.set(clave, []);
+      }
 
       const retraso = indice * (pista.escalon ?? 0);
-      const curva = pista.curva ?? 'salida';
+      if (retraso && indice === elementos.length - 1 && pista.hasta + retraso > 1) {
+        const k = suavizar(tramo(1, pista.desde + retraso, pista.hasta + retraso));
+        const valor = pista.alAvanzar ? k : mezclar(pista.de, pista.a, k);
+        console.warn(etiqueta + `el último termina en ${pista.hasta + retraso}, valor en 1: ${valor}`);
+      }
       propiedades.get(clave).push({
         ...pista,
         desde: pista.desde + retraso,
         hasta: pista.hasta + retraso,
-        suavizar: typeof curva === 'function' ? curva : curvas[curva]
+        suavizar
       });
     });
   }
@@ -32,7 +79,7 @@ function preparar(raiz, pistas) {
   return grupos;
 }
 
-function elegir(serie, progreso) {
+export function elegir(serie, progreso) {
   // Empezar siempre por la primera también permite retroceder.
   let elegida = serie[0];
   for (const pista of serie) {
@@ -58,8 +105,6 @@ function dibujar(elemento, propiedades, progreso) {
     if (nombre === 'opacidad') {
       estilo.opacity = valor;
     } else if (nombre === 'trazo') {
-      elemento.setAttribute('pathLength', '1');
-      estilo.strokeDasharray = '1';
       estilo.strokeDashoffset = 1 - limitar(valor);
     } else if (nombre.startsWith('--')) {
       estilo.setProperty(nombre, valor + (pista.unidad ?? ''));
@@ -84,8 +129,6 @@ export function crearEscena(raiz, pistas) {
       dibujar(elemento, propiedades, progreso);
     }
   }
-  const escena = { irA, get progreso() { return progreso; } };
-  raices.set(escena, raiz);
   irA(0);
-  return escena;
+  return { irA, get progreso() { return progreso; }, raiz };
 }
