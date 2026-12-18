@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>De Valle a Puerto · Motor F</title>
+  <link rel="stylesheet" href="demo.css">
+  <style>
+    figure { overflow: hidden; aspect-ratio: 3; width: 100%; }
+    section { grid-template-columns: 100%; }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <nav aria-label="Ejemplos">
+        <a href="../index.html">Motor F / 03</a>
+        <a id="modo" href="?conductor=scroll">Ver con scroll ↗</a>
+      </nav>
+      <h1>De Valle a Puerto</h1>
+      <p>Un punto sale de Valle, pasa por Sierra y llega a Puerto. La cámara sigue el viaje y vuelve a mostrar las tres estaciones.</p>
+      <figure aria-hidden="true"></figure>
+      <p class="instruccion"></p>
+      <footer hidden>
+        <button id="seguir">Reproducir</button>
+        <button id="pausa">Pausar</button>
+        <button id="inicio">Reiniciar</button>
+      </footer>
+      <noscript>Activa JavaScript para ver el recorrido.</noscript>
+    </section>
+  </main>
+  <script type="module">
+    import { crearViaje } from './escena-camara.js';
+    import { conReloj, conScroll } from '../motor/conductores.js';
+
+    const viaje = crearViaje(document.querySelector('figure'));
+    const instruccion = document.querySelector('.instruccion');
+    if (new URLSearchParams(location.search).get('conductor') === 'scroll') {
+      const recorrido = document.querySelector('main');
+      recorrido.classList.add('recorrido');
+      const modo = document.querySelector('#modo');
+      modo.href = 'camara.html';
+      modo.textContent = 'Ver con reloj ↗';
+      instruccion.textContent = 'Baja para avanzar y sube para retroceder.';
+      conScroll(viaje, recorrido);
+    } else {
+      const reloj = conReloj(viaje, { duracion: 12 });
+      instruccion.textContent = 'El viaje dura doce segundos.';
+      document.querySelector('footer').hidden = false;
+      document.querySelector('#seguir').onclick = reloj.reproducir;
+      document.querySelector('#pausa').onclick = reloj.pausar;
+      document.querySelector('#inicio').onclick = () => {
+        reloj.irA(0);
+        reloj.reproducir();
+      };
+    }
+  </script>
+</body>
+</html>

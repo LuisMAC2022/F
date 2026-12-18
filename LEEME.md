@@ -60,3 +60,32 @@ El reloj arranca al entrar en pantalla. Usa `pausar()`, `irA(3)` en segundos
 y `reproducir()` para continuar. Sin conductor, `escena.irA(0.5)` muestra la mitad.
 Ambos conductores muestran el final con movimiento reducido. Al desmontar,
 llama a `conductor.detener()` para liberar los recursos.
+
+## Cámara
+
+En [el viaje](ejemplos/camara.html) el escenario recorta con `overflow: hidden`.
+El mundo empieza en su esquina superior izquierda. Con zoom 1 caben `ancho`
+píxeles del mundo a lo ancho del escenario.
+
+```js
+import { crearCamara, juntar } from './motor/camara.js';
+
+const planos = [
+  { desde: 0, hasta: 0.3, centro: [400, 200], zoom: 1 },
+  { desde: 0.3, hasta: 1, centro: '.viajero', zoom: [1, 2.5], curva: 'salida', entrada: 0.1 }
+];
+const camara = crearCamara(escenario, mundo, planos, { ancho: 800 });
+const todo = juntar(escena, camara);
+conReloj(todo);
+```
+
+Cada plano va de `desde` a `hasta`. El `centro` es un punto en píxeles o un selector
+dentro del mundo. El `zoom` puede ser fijo o variar geométricamente entre dos
+valores positivos con la `curva` indicada (por defecto `salida`). La `entrada`
+es un `'corte'` por defecto o una duración en unidades de progreso para mezclar
+desde el final del plano anterior.
+
+`juntar` conserva la raíz de la primera parte y las dibuja en orden. Así la cámara
+mide el elemento ya colocado por la escena. Sin suavizado entre cuadros, volver a
+un progreso exacto recupera el mismo encuadre. Las pistas de transformación en SVG
+usan automáticamente el centro de la figura, salvo que ya tenga un origen en línea.

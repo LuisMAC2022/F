@@ -20,6 +20,8 @@
   <script type="module">
     import { limitar, tramo, mezclar, lineal, salida, entradaSalida } from './motor/matematicas.js';
     import { crearEscena } from './motor/escena.js';
+    import { crearCamara, juntar } from './motor/camara.js';
+    import { crearViaje } from './ejemplos/escena-camara.js';
 
     let fallos = 0;
     const lista = document.querySelector('ol');
@@ -115,6 +117,7 @@
     }
 
     const pista = { desde: 0, hasta: 1, propiedad: 'escala', de: 1, a: 2 };
+    const plano = { desde: 0, hasta: 1, centro: [100, 50], zoom: 2 };
     const errores = [
       ['sin desde', { desde: undefined }], ['sin hasta', { hasta: undefined }],
       ['desde infinito', { desde: Infinity }], ['hasta no numérico', { hasta: NaN }],
@@ -155,6 +158,112 @@
     comprobar('Caja de la figura', estiloSVG.transformBox, 'fill-box');
     comprobar('Origen centrado', ['center', 'center center'].includes(estiloSVG.transformOrigin), true);
     comprobar('Origen explícito', linea.style.transformOrigin, '10px 15px');
+
+    // Fuera de la vista, pero con dimensiones reales para poder medir el seguimiento.
+    function crearEscenario() {
+      const caja = document.createElement('div');
+      caja.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:200px;overflow:hidden;visibility:hidden';
+      document.body.append(caja);
+      return caja;
+    }
+
+    const escenario = crearEscenario();
+    const mundo = document.createElement('div');
+    mundo.style.cssText = 'width:800px;height:400px';
+    escenario.append(mundo);
+    const crear = planos => crearCamara(escenario, mundo, planos, { ancho: 800 });
+    for (const [nombre, cambio] of [
+      ...errores, ['sin centro', { centro: undefined }], ['par incompleto', { centro: [1] }],
+      ['punto infinito', { centro: [0, Infinity] }], ['selector inválido', { centro: '[' }],
+      ['objetivo ausente', { centro: '.ausente' }], ['sin zoom', { zoom: undefined }],
+      ['zoom cero', { zoom: 0 }], ['zoom negativo', { zoom: [1, -2] }],
+      ['zoom infinito', { zoom: Infinity }], ['zoom incompleto', { zoom: [1] }],
+      ['entrada negativa', { entrada: -1 }], ['entrada infinita', { entrada: Infinity }],
+      ['entrada desconocida', { entrada: 'salto' }]
+    ]) {
+      rechaza('Plano ' + nombre, 'Plano', () => crear([plano, { ...plano, ...cambio }]));
+    }
+
+    rechaza('Plano nulo', 'Plano', () => crear([plano, null]));
+    comprobar('Sin planos', falla(() => crear([])), true);
+    comprobar('Ancho inválido', falla(() => crearCamara(escenario, mundo, [plano], { ancho: 0 })), true);
+
+    function falla(accion) {
+      try {
+        accion();
+        return false;
+      } catch (error) {
+        return error instanceof Error;
+      }
+    }
+
+    const primero = { ...plano, desde: 0.125, hasta: 0.375, zoom: [2, 8], curva: 'lineal' };
+    const segundo = { ...plano, desde: 0.5, centro: [300, 150] };
+    const camara = crear([segundo, primero]);
+    comprobar('Raíz de la cámara', camara.raiz, escenario);
+    function verificarPlano(nombre, t, escala, x, y) {
+      camara.irA(t);
+      comprobar(nombre, mundo.style.transform, `translate(200px, 100px) scale(${escala}) translate(-${x}px, -${y}px)`);
+    }
+    verificarPlano('Antes del primer plano', 0, 1, 100, 50);
+    verificarPlano('Inicio del acercamiento', 0.125, 1, 100, 50);
+    verificarPlano('Media geométrica', 0.25, 2, 100, 50);
+    verificarPlano('Final del acercamiento', 0.375, 4, 100, 50);
+    verificarPlano('Pausa hasta el corte', 0.499, 4, 100, 50);
+    verificarPlano('Corte a centro y zoom fijos', 0.5, 1, 300, 150);
+    const mezcla = crear([primero, { ...segundo, entrada: 0.25 }]);
+    mezcla.irA(0.625);
+    comprobar('Mitad de la entrada', mundo.style.transform, 'translate(200px, 100px) scale(2) translate(-200px, -100px)');
+
+    const caja = crearEscenario();
+    const viaje = crearViaje(caja);
+    comprobar('Raíz conjunta', viaje.raiz, caja);
+    for (const t of [0.4, 0.62, 0.5]) {
+      viaje.irA(t);
+      const punto = caja.querySelector('.viajero').getBoundingClientRect();
+      const distancia = Math.hypot(punto.x + punto.width / 2 - 200, punto.y + punto.height / 2 - 100);
+      comprobar('Seguimiento en ' + t, distancia < 1, true);
+    }
+
+    function transformaciones(elemento) {
+      return JSON.stringify([elemento, ...elemento.querySelectorAll('*')].map(nodo => nodo.style.transform));
+    }
+    const nueva = crearEscenario();
+    const otroViaje = crearViaje(nueva);
+    viaje.irA(0.7);
+    for (const t of [0.3, 0.53]) {
+      viaje.irA(t);
+      otroViaje.irA(t);
+      comprobar('Viaje reproducible en ' + t, transformaciones(caja), transformaciones(nueva));
+    }
+    otroViaje.irA(0);
+    viaje.irA(1);
+    comprobar('Vista general final', caja.querySelector('svg').style.transform, nueva.querySelector('svg').style.transform);
+    const ventana = crearEscenario();
+    ventana.innerHTML = '<div style="width:800px;height:400px"><b style="display:block;width:20px;height:20px"></b></div>';
+    const pistaMovil = { ...pista, objetivo: 'b', propiedad: 'x', de: 0, a: 400, curva: 'lineal' };
+    const movil = crearEscena(ventana, [pistaMovil]);
+    const fondo = ventana.firstChild;
+    const seguimiento = crearCamara(ventana, fondo, [
+      { ...plano, centro: 'b', desde: 0.25, hasta: 0.5 },
+      { ...plano, desde: 0.75, entrada: 0.25 }
+    ], { ancho: 800 });
+    const conjunto = juntar(movil, seguimiento);
+    conjunto.irA(0);
+    comprobar('Posición antes de seguir', fondo.style.transform, 'translate(200px, 100px) scale(1) translate(-110px, -10px)');
+    conjunto.irA(0.6);
+    comprobar('Pausa con objetivo en movimiento', fondo.style.transform, 'translate(200px, 100px) scale(1) translate(-210px, -10px)');
+    comprobar('Progreso restaurado', conjunto.progreso, 0.6);
+    conjunto.irA(0.875);
+    comprobar('Entrada desde el último centro', fondo.style.transform, 'translate(200px, 100px) scale(1) translate(-155px, -30px)');
+    ventana.style.width = '600px';
+    await new Promise(resolver => requestAnimationFrame(() => requestAnimationFrame(resolver)));
+    comprobar('Nuevo ancho', fondo.style.transform, 'translate(300px, 100px) scale(1.5) translate(-155px, -30px)');
+    ventana.remove();
+    escenario.remove();
+    caja.remove();
+    nueva.remove();
+
 
     const total = lista.childElementCount;
     document.querySelector('p').textContent = `${total - fallos} de ${total} correctas · ${fallos} fallos`;
