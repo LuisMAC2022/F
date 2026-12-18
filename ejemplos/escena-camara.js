@@ -1,5 +1,5 @@
 import { crearEscena } from '../motor/escena.js';
-import { crearCamara, juntar } from '../motor/camara.js';
+import { crearCamara, juntar } from '../motor/camara.js?v=2';
 
 const general = { centro: [1200, 300], zoom: 1 };
 const planos = [

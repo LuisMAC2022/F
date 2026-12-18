@@ -1,4 +1,4 @@
-import { vigilarMovimiento } from './conductores.js';
+import { vigilarMovimiento } from './conductores.js?v=2';
 import { limitar } from './matematicas.js';
 
 function observarCentro(capitulos, elegir, Observador) {

@@ -1,9 +1,9 @@
-import { dibujarMapa } from './escena-camara.js';
+import { dibujarMapa } from './escena-camara.js?v=2';
 import { crearEscena } from '../motor/escena.js';
-import { crearCamara, juntar } from '../motor/camara.js';
+import { crearCamara, juntar } from '../motor/camara.js?v=2';
 import { crearGradacion, madrugada, mediodia, atardecer } from '../motor/gradacion.js';
 import { enSegundos } from '../motor/tiempo.js';
-import { conCapitulos } from '../motor/capitulos.js';
+import { conCapitulos } from '../motor/capitulos.js?v=2';
 
 const guion = [
   {

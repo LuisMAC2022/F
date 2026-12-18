@@ -31,8 +31,8 @@
     </section>
   </main>
   <script type="module">
-    import { crearViaje } from './escena-camara.js';
-    import { conReloj, conScroll } from '../motor/conductores.js';
+    import { crearViaje } from './escena-camara.js?v=2';
+    import { conReloj, conScroll } from '../motor/conductores.js?v=2';
 
     const opciones = new URLSearchParams(location.search);
     const viaje = crearViaje(document.querySelector('figure'), opciones.get('plano') === 'general');

@@ -20,12 +20,12 @@
   <script type="module">
     import { limitar, tramo, mezclar, lineal, salida, entradaSalida } from './motor/matematicas.js';
     import { crearEscena } from './motor/escena.js';
-    import { crearCamara, juntar } from './motor/camara.js';
-    import { crearViaje } from './ejemplos/escena-camara.js';
+    import { crearCamara, juntar } from './motor/camara.js?v=2';
+    import { crearViaje } from './ejemplos/escena-camara.js?v=2';
 
     import { enSegundos } from './motor/tiempo.js';
     import { crearGradacion, noche, madrugada, amanecer, nublado, mediodia, doradas, atardecer } from './motor/gradacion.js';
-    import { probarCapitulos } from './motor/capitulos.js';
+    import { probarCapitulos } from './motor/capitulos.js?v=2';
 
     let fallos = 0;
     const lista = document.querySelector('ol');
@@ -234,7 +234,11 @@
     }
     const nueva = crearEscenario();
     const otroViaje = crearViaje(nueva);
+    caja.style.height = '133px';
     viaje.irA(0.7);
+    const puerto = caja.querySelectorAll('text')[2].getBoundingClientRect();
+    comprobar('Rótulo de Puerto completo', puerto.top >= 0 && puerto.bottom <= 133, true);
+    caja.style.height = '200px';
     for (const t of [0.3, 0.53]) {
       viaje.irA(t);
       otroViaje.irA(t);
