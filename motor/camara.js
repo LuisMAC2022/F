@@ -50,8 +50,9 @@ function combinar([x, y, zoom], [otroX, otroY, otroZoom], k) {
   return [mezclar(x, otroX, k), mezclar(y, otroY, k), acercar(zoom, otroZoom, k)];
 }
 
-export function crearCamara(escenario, mundo, planos, { ancho } = {}) {
+export function crearCamara(escenario, mundo, planos, { ancho, alto } = {}) {
   if (!positivo(ancho)) throw new Error('El ancho debe ser positivo');
+  if (alto !== undefined && !positivo(alto)) throw new Error('El alto debe ser positivo');
   if (!planos.length) throw new Error('Falta el plano 0');
   const serie = planos.map((plano, i) => prepararPlano(mundo, plano, i));
   serie.sort((a, b) => a.desde - b.desde);
@@ -59,12 +60,17 @@ export function crearCamara(escenario, mundo, planos, { ancho } = {}) {
   let progreso = 0;
   let dibujar;
 
+  function escalaBase() {
+    const horizontal = escenario.clientWidth / ancho;
+    return alto === undefined ? horizontal : Math.min(horizontal, escenario.clientHeight / alto);
+  }
+
   function encuadrar(plano, t) {
     const { desde, hasta, extremos, objetivo } = plano;
     const instante = limitar(t, desde, hasta);
     // En una pausa el objetivo puede seguir avanzando. Medirlo en el límite y restaurar la escena.
     if (objetivo && instante !== progreso) dibujar?.(instante);
-    const centro = objetivo ? seguir(mundo, objetivo, escenario.clientWidth / ancho || 1) : plano.centro;
+    const centro = objetivo ? seguir(mundo, objetivo, escalaBase() || 1) : plano.centro;
     if (objetivo && instante !== progreso) dibujar?.(progreso);
     const k = t < desde ? 0 : plano.suavizar(tramo(t, desde, hasta));
     return [...centro, acercar(extremos[0], extremos[1], k)];
@@ -73,7 +79,7 @@ export function crearCamara(escenario, mundo, planos, { ancho } = {}) {
   function aplicar([x, y, zoom]) {
     const { clientWidth: anchoActual, clientHeight: alto } = escenario;
     if (!anchoActual) return;
-    const escala = anchoActual / ancho * zoom;
+    const escala = escalaBase() * zoom;
     mundo.style.transform = `translate(${anchoActual / 2}px, ${alto / 2}px) scale(${escala}) translate(${-x}px, ${-y}px)`;
   }
 
@@ -96,14 +102,23 @@ export function crearCamara(escenario, mundo, planos, { ancho } = {}) {
   }
 
   irA(0);
-  new ResizeObserver(redibujar).observe(escenario);
-  return { irA, get progreso() { return progreso; }, raiz: escenario };
+  const observador = new ResizeObserver(redibujar);
+  observador.observe(escenario);
+  function detener() {
+    observador.disconnect();
+  }
+  return { irA, get progreso() { return progreso; }, raiz: escenario, detener };
 }
 
 export function juntar(primera, ...otras) {
+  // La cámara puede medir un extremo y restaurar la escena en el mismo cuadro.
+  // alAvanzar solo debe depender de k y del elemento, sin añadir nodos, contar ni emitir sonidos.
   function irA(valor) {
     primera.irA(valor);
     for (const parte of otras) parte.irA(valor, primera.irA);
   }
-  return { irA, get progreso() { return primera.progreso; }, raiz: primera.raiz };
+  function detener() {
+    for (const parte of [primera, ...otras]) parte.detener?.();
+  }
+  return { irA, get progreso() { return primera.progreso; }, raiz: primera.raiz, detener };
 }

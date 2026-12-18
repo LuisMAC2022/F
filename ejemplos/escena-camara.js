@@ -6,7 +6,7 @@ const planos = [
   { desde: 0, hasta: 0.1, ...general },
   { desde: 0.1, hasta: 0.3, centro: [300, 300], zoom: [1, 3], entrada: 0.12 },
   { desde: 0.3, hasta: 0.7, centro: '.viajero', zoom: 2, entrada: 0.08 },
-  { desde: 0.7, hasta: 0.8, centro: [2100, 300], zoom: 4 },
+  { desde: 0.7, hasta: 0.8, centro: [2100, 250], zoom: 4 },
   { desde: 0.8, hasta: 1, ...general, entrada: 0.16 }
 ];
 
@@ -18,7 +18,7 @@ function estacion(x, nombre) {
     </g>`;
 }
 
-export function crearViaje(escenario) {
+export function dibujarMapa(escenario) {
   // El tamaño de caja debe coincidir con las coordenadas del dibujo antes del zoom.
   escenario.innerHTML = `
     <svg viewBox="0 0 2400 600" style="width:2400px;height:600px;max-height:none;display:block" fill="#fffdf5">
@@ -30,9 +30,14 @@ export function crearViaje(escenario) {
       ${estacion(2100, 'Puerto')}
       <circle class="viajero" cx="300" cy="300" r="26" fill="#fc6749"/>
     </svg>`;
+  return escenario.querySelector('svg');
+}
+
+export function crearViaje(escenario, generalFijo = false) {
+  const mundo = dibujarMapa(escenario);
   const escena = crearEscena(escenario, [
     { objetivo: '.viajero', propiedad: 'x', de: 0, a: 1800, desde: 0.32, hasta: 0.7, curva: 'entradaSalida' }
   ]);
-  const mundo = escenario.querySelector('svg');
-  return juntar(escena, crearCamara(escenario, mundo, planos, { ancho: 2400 }));
+  const tomas = generalFijo ? [{ ...general, desde: 0, hasta: 1 }] : planos;
+  return juntar(escena, crearCamara(escenario, mundo, tomas, { ancho: 2400, alto: 600 }));
 }

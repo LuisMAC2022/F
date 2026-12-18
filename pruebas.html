@@ -23,6 +23,10 @@
     import { crearCamara, juntar } from './motor/camara.js';
     import { crearViaje } from './ejemplos/escena-camara.js';
 
+    import { enSegundos } from './motor/tiempo.js';
+    import { crearGradacion, noche, madrugada, amanecer, nublado, mediodia, doradas, atardecer } from './motor/gradacion.js';
+    import { probarCapitulos } from './motor/capitulos.js';
+
     let fallos = 0;
     const lista = document.querySelector('ol');
     function comprobar(nombre, valor, esperado) {
@@ -242,16 +246,117 @@
     const ventana = crearEscenario();
     ventana.innerHTML = '<div style="width:800px;height:400px"><b style="display:block;width:20px;height:20px"></b></div>';
     const pistaMovil = { ...pista, objetivo: 'b', propiedad: 'x', de: 0, a: 400, curva: 'lineal' };
-    const movil = crearEscena(ventana, [pistaMovil]);
+    let llamadas = 0;
+    const movil = crearEscena(ventana, [pistaMovil, {
+      desde: 0, hasta: 1, curva: 'lineal', objetivo: 'b',
+      alAvanzar(k, elemento) {
+        llamadas++;
+        elemento.style.opacity = k;
+      }
+    }]);
     const fondo = ventana.firstChild;
     const seguimiento = crearCamara(ventana, fondo, [
       { ...plano, centro: 'b', desde: 0.25, hasta: 0.5 },
       { ...plano, desde: 0.75, entrada: 0.25 }
     ], { ancho: 800 });
-    const conjunto = juntar(movil, seguimiento);
+
+    const tiempos = [{ ...pista, desde: 1, hasta: 4, escalon: 0.5 }, { ...plano, hasta: 5 }];
+    const originales = JSON.stringify(tiempos);
+    const convertidas = enSegundos(tiempos, 5);
+    comprobar('Inicio en segundos', convertidas[0].desde, 0.2);
+    comprobar('Fin en segundos', convertidas[0].hasta, 0.8);
+    comprobar('Escalón en segundos', convertidas[0].escalon, 0.1);
+    comprobar('Plano en segundos', convertidas[1].hasta, 1);
+    comprobar('Sin modificar las pistas', JSON.stringify(tiempos), originales);
+    rechaza('Exceso de duración', 'Pista', () => enSegundos(tiempos, 4));
+
+    const luz = { desde: 0.25, hasta: 0.5, curva: 'lineal', de: {},
+      a: { brillo: 2, contraste: 1.5, saturacion: 0, tono: -90, sepia: 1 } };
+    const filtroInicial = 'brightness(1) contrast(1) saturate(1) hue-rotate(0deg) sepia(0)';
+    const filtroMedio = 'brightness(1.5) contrast(1.25) saturate(0.5) hue-rotate(-45deg) sepia(0.5)';
+    const filtroFinal = 'brightness(2) contrast(1.5) saturate(0) hue-rotate(-90deg) sepia(1)';
+    const color = crearGradacion(ventana, [luz, { ...luz, desde: 0.75, hasta: 1 }]);
+    for (const [t, filtro] of [[0, filtroInicial], [0.375, filtroMedio], [1, filtroFinal],
+      [0.6, filtroFinal], [0.1, filtroInicial]]) {
+      color.irA(t);
+      comprobar('Filtro en ' + t, ventana.style.filter, filtro);
+    }
+    for (const [nombre, cambio] of [...errores, ['clave desconocida', { de: { luz: 2 } }],
+      ['valor infinito', { a: { tono: Infinity } }], ['sin aspecto', { de: null }]]) {
+      rechaza('Tramo ' + nombre, 'Tramo', () => crearGradacion(raiz, [luz, { ...luz, ...cambio }]));
+    }
+    for (const aspecto of [noche, madrugada, amanecer, nublado, mediodia, doradas, atardecer]) {
+      raiz.style.filter = '';
+      crearGradacion(raiz, [{ ...luz, de: aspecto }]);
+      comprobar('Aspecto con brillo ' + aspecto.brillo, raiz.style.filter.startsWith('brightness(' + aspecto.brillo + ')'), true);
+    }
+
+    let elegir, pendiente, reducir, reanudar;
+    const capitulos = Array.from({ length: 3 }, () => {
+      const seccion = document.createElement('section');
+      return { seccion, parte: crearEscena(seccion, []), duracion: 0.1 };
+    });
+    const cambios = [];
+    const registrar = evento => cambios.push(evento.detail.indice);
+    document.addEventListener('capitulo', registrar);
+    const conductor = probarCapitulos(capitulos, {
+      Observador: class {
+        constructor(revisar) {
+          elegir = indice => revisar(capitulos.map(({ seccion }, i) => ({
+            target: seccion, isIntersecting: i === indice
+          })), this);
+        }
+        observe() {}
+        disconnect() {}
+      },
+      pedir(fn) {
+        pendiente = fn;
+        return 1;
+      },
+      cancelar() { pendiente = null; },
+      vigilar(todas, activar, parar) {
+        reanudar = activar;
+        reducir = () => { parar(); todas.irA(1); };
+        activar();
+        return parar;
+      }
+    });
+    const avances = () => capitulos.map(c => c.parte.progreso).join(',');
+    elegir(1);
+    comprobar('Capítulo activo', conductor.capitulo, 1);
+    comprobar('Vecinos en sus extremos', avances(), '1,0,0');
+    pendiente(0);
+    pendiente(200);
+    elegir(1);
+    comprobar('Solo avanza el activo, hasta 50 ms', avances(), '1,0.5,0');
+    pendiente(250);
+    comprobar('Fin sin repetición', pendiente, null);
+    elegir(0);
+    comprobar('Regreso al primero', avances(), '0,0,0');
+    comprobar('Un evento por cambio', cambios.join(','), '1,0');
+    reducir();
+    comprobar('Todos al final', avances(), '1,1,1');
+    comprobar('Sin reloj', pendiente, null);
+    elegir(2);
+    comprobar('Cambio sin movimiento', avances(), '1,1,1');
+    reanudar();
+    comprobar('Reanudar en el capítulo actual', avances(), '1,1,0');
+    conductor.detener();
+    comprobar('Reloj detenido', pendiente, null);
+    document.removeEventListener('capitulo', registrar);
+
+    const conjunto = juntar(movil, seguimiento, color);
     conjunto.irA(0);
     comprobar('Posición antes de seguir', fondo.style.transform, 'translate(200px, 100px) scale(1) translate(-110px, -10px)');
+    llamadas = 0;
     conjunto.irA(0.6);
+    comprobar('Dibujo, medición y restauración', llamadas, 3);
+    comprobar('Opacidad visible restaurada', fondo.firstChild.style.opacity, 0.6);
+    const vista = () => [transformaciones(ventana), ventana.style.filter, fondo.firstChild.style.opacity].join('|');
+    const antes = vista();
+    conjunto.irA(0.375);
+    conjunto.irA(0.6);
+    comprobar('Escena, cámara y gradación reproducibles', vista(), antes);
     comprobar('Pausa con objetivo en movimiento', fondo.style.transform, 'translate(200px, 100px) scale(1) translate(-210px, -10px)');
     comprobar('Progreso restaurado', conjunto.progreso, 0.6);
     conjunto.irA(0.875);
@@ -259,6 +364,20 @@
     ventana.style.width = '600px';
     await new Promise(resolver => requestAnimationFrame(() => requestAnimationFrame(resolver)));
     comprobar('Nuevo ancho', fondo.style.transform, 'translate(300px, 100px) scale(1.5) translate(-155px, -30px)');
+    conjunto.detener();
+    ventana.style.width = '800px';
+    await new Promise(resolver => requestAnimationFrame(() => requestAnimationFrame(resolver)));
+    comprobar('Cámara detenida', fondo.style.transform, 'translate(300px, 100px) scale(1.5) translate(-155px, -30px)');
+    // Un escenario panorámico obliga a limitar el plano general por el alto, sin depender del CSS del ejemplo.
+    caja.style.height = '60px';
+    viaje.irA(1);
+    comprobar('Plano general por altura', caja.querySelector('svg').getBoundingClientRect().width, 240);
+    otroViaje.detener();
+    const fija = crearViaje(nueva, true);
+    fija.irA(0.5);
+    comprobar('Plano general fijo durante el viaje', nueva.querySelector('svg').getBoundingClientRect().width, 400);
+    fija.detener();
+    viaje.detener();
     ventana.remove();
     escenario.remove();
     caja.remove();

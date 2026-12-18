@@ -89,3 +89,56 @@ desde el final del plano anterior.
 mide el elemento ya colocado por la escena. Sin suavizado entre cuadros, volver a
 un progreso exacto recupera el mismo encuadre. Las pistas de transformación en SVG
 usan automáticamente el centro de la figura, salvo que ya tenga un origen en línea.
+
+Si das también `alto`, con zoom 1 cabe el rectángulo completo, centrado en el
+punto elegido. Compara el viaje con su [plano general fijo](ejemplos/camara.html?plano=general).
+
+La cámara puede volver al final de un plano para medir un objetivo y restaurar
+la escena en el mismo cuadro. **`alAvanzar` puede ejecutarse varias veces por
+cuadro.** El resultado debe depender solo de `k` y del elemento. No añadas nodos,
+incrementes contadores ni reproduzcas sonidos. Al desmontar, llama también a
+`todo.detener()` para desconectar el observador de la cámara.
+
+## Segundos
+
+`enSegundos` copia las pistas o planos y divide `desde`, `hasta` y `escalon`
+por la duración. Si `hasta` la supera, indica el índice. La `entrada` del plano
+se sigue expresando en progreso.
+
+```js
+import { enSegundos } from './motor/tiempo.js';
+
+const aparicion = enSegundos([
+  { objetivo: '.punto', propiedad: 'opacidad', de: 0, a: 1, desde: 1, hasta: 3, escalon: 0.2 }
+], 5);
+```
+
+## Gradación
+
+Cada aspecto combina `brillo`, `contraste`, `saturacion`, `tono` en grados y
+`sepia`. Las claves omitidas valen 1, 1, 1, 0 y 0 respectivamente. Antes del
+primer tramo se ve su inicio y en las pausas se conserva el final anterior.
+
+```js
+import { crearGradacion, madrugada, mediodia } from './motor/gradacion.js';
+
+const luz = crearGradacion(escenario, [
+  { desde: 0, hasta: 1, de: madrugada, a: mediodia, curva: 'lineal' }
+]);
+const viaje = juntar(escena, camara, luz);
+```
+
+## Capítulos
+
+En [Un día en la vía](ejemplos/capitulos.html), el centro de la pantalla elige
+la sección. Al entrar, su reloj arranca desde cero y se detiene al final. Con
+movimiento reducido todas muestran el final. Cada cambio emite `capitulo` en
+`document` con `detail.indice` desde cero, o −1 fuera de las secciones.
+
+```js
+import { conCapitulos } from './motor/capitulos.js';
+
+const lector = conCapitulos([
+  { seccion: document.querySelector('section'), parte: viaje, duracion: 5 }
+]);
+```

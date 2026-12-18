@@ -8,6 +8,7 @@
   <style>
     figure { overflow: hidden; aspect-ratio: 3; width: 100%; }
     section { grid-template-columns: 100%; }
+    @media (width < 40rem) { figure { aspect-ratio: 4 / 3; } }
   </style>
 </head>
 <body>
@@ -33,17 +34,21 @@
     import { crearViaje } from './escena-camara.js';
     import { conReloj, conScroll } from '../motor/conductores.js';
 
-    const viaje = crearViaje(document.querySelector('figure'));
+    const opciones = new URLSearchParams(location.search);
+    const viaje = crearViaje(document.querySelector('figure'), opciones.get('plano') === 'general');
     const instruccion = document.querySelector('.instruccion');
-    if (new URLSearchParams(location.search).get('conductor') === 'scroll') {
+    if (opciones.get('conductor') === 'scroll') {
       const recorrido = document.querySelector('main');
       recorrido.classList.add('recorrido');
       const modo = document.querySelector('#modo');
-      modo.href = 'camara.html';
+      opciones.delete('conductor');
+      modo.href = 'camara.html?' + opciones;
       modo.textContent = 'Ver con reloj ↗';
       instruccion.textContent = 'Baja para avanzar y sube para retroceder.';
       conScroll(viaje, recorrido);
     } else {
+      opciones.set('conductor', 'scroll');
+      document.querySelector('#modo').href = '?' + opciones;
       const reloj = conReloj(viaje, { duracion: 12 });
       instruccion.textContent = 'El viaje dura doce segundos.';
       document.querySelector('footer').hidden = false;

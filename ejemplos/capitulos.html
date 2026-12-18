@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Un día en la vía · Motor F</title>
+  <link rel="stylesheet" href="demo.css">
+  <style>
+    header { margin: 2rem auto; width: min(90%, 44rem); }
+    h1 { margin-top: 1rem; }
+    h2 { margin: 0; font-size: 2rem; }
+    section { grid-template-columns: 100%; align-content: start; min-height: auto; padding-bottom: 2rem; }
+    section:has(svg) { min-height: 115vh; }
+    figure { position: sticky; top: 8vh; width: 100%; overflow: hidden; aspect-ratio: 3; }
+    @media (width < 40rem) { figure { aspect-ratio: 4 / 3; } }
+  </style>
+</head>
+<body>
+  <header>
+    <nav><a href="../index.html">Motor F / 04</a></nav>
+    <h1>Un día en la vía</h1>
+  </header>
+  <main>
+    <section>
+      <h2>Madrugada</h2>
+      <p>En Valle todavía están encendidas las farolas del andén. Al fondo de la vía aparece una luz roja. Es el primer tren del día.</p>
+      <figure aria-hidden="true"></figure>
+    </section>
+    <section>
+      <h2>Mediodía</h2>
+      <p>El tren deja atrás los huertos y sube entre los pinos. Cuando llega a Sierra, el sol cae sobre los rieles y la sombra del techo apenas cubre las bancas.</p>
+      <figure aria-hidden="true"></figure>
+    </section>
+    <section>
+      <h2>Atardecer</h2>
+      <p>En Puerto se abren las puertas y entra el olor del mar. Desde el último vagón se alcanza a ver la vía que une el muelle con Sierra y, más allá, con Valle.</p>
+      <figure aria-hidden="true"></figure>
+    </section>
+  </main>
+  <script type="module" src="./escena-capitulos.js"></script>
+</body>
+</html>

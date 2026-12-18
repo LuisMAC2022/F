@@ -1,6 +1,6 @@
 import { limitar } from './matematicas.js';
 
-function vigilarMovimiento(escena, activar, suspender) {
+export function vigilarMovimiento(escena, activar, suspender) {
   const preferencia = matchMedia('(prefers-reduced-motion: reduce)');
   function actualizar() {
     if (preferencia.matches) {
