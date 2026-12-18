@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Con el reloj · Motor F</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <main>
+    <section>
+      <nav aria-label="Ejemplos">Motor F / 02 <a href="scroll.html">Ver con scroll ↗</a></nav>
+      <h1>Con el reloj</h1>
+      <p>Un cuadrado avanza, se dibuja una curva y aparecen cinco puntos.</p>
+      <figure aria-hidden="true"></figure>
+      <p class="instruccion">El recorrido dura seis segundos. Puedes pausarlo o volver al inicio.</p>
+      <footer hidden>
+        <button id="seguir">Reproducir</button>
+        <button id="pausa">Pausar</button>
+        <button id="inicio">Reiniciar</button>
+      </footer>
+      <noscript>Activa JavaScript para ver la animación.</noscript>
+    </section>
+  </main>
+  <script type="module">
+    import { crearDemo } from './escena-demo.js';
+    import { conReloj } from '../motor/conductores.js';
+
+    const escena = crearDemo(document.querySelector('figure'));
+    const reloj = conReloj(escena, { duracion: 6, repetir: false });
+    document.querySelector('footer').hidden = false;
+    document.querySelector('#seguir').onclick = reloj.reproducir;
+    document.querySelector('#pausa').onclick = reloj.pausar;
+    document.querySelector('#inicio').onclick = () => {
+      reloj.irA(0);
+      reloj.reproducir();
+    };
+  </script>
+</body>
+</html>

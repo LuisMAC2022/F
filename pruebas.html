@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pruebas del motor</title>
+  <style>
+    body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui; }
+    .bien { color: #186033; }
+    .mal { color: #aa2020; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Pruebas del motor</h1>
+    <p role="status">Sin ejecutar</p>
+    <ol></ol>
+    <div hidden><b></b><i></i><i></i><i></i><svg><path/></svg></div>
+  </main>
+  <script type="module">
+    import { limitar, tramo, mezclar, lineal, salida, entradaSalida } from './motor/matematicas.js';
+    import { crearEscena } from './motor/escena.js';
+
+    let fallos = 0;
+    const lista = document.querySelector('ol');
+    function comprobar(nombre, valor, esperado) {
+      const correcto = typeof esperado === 'number'
+        ? Math.abs(parseFloat(valor) - esperado) < 0.00001
+        : valor === esperado;
+      const fila = document.createElement('li');
+      fila.className = correcto ? 'bien' : 'mal';
+      fila.textContent = correcto ? 'Pasa · ' + nombre : `Falla · ${nombre} (se obtuvo ${valor}, se esperaba ${esperado})`;
+      if (!correcto) fallos++;
+      lista.append(fila);
+    }
+
+    comprobar('Límite inferior', limitar(-1), 0);
+    comprobar('Límite superior', limitar(2), 1);
+    comprobar('Valor interior', limitar(0.4), 0.4);
+    comprobar('Antes del tramo', tramo(1, 2, 6), 0);
+    comprobar('Dentro del tramo', tramo(3, 2, 6), 0.25);
+    comprobar('Después del tramo', tramo(8, 2, 6), 1);
+    comprobar('Cambio instantáneo', tramo(2, 2, 2), 1);
+    comprobar('Mezcla', mezclar(8, 4, 0.25), 7);
+    comprobar('Lineal', lineal(0.5), 0.5);
+    comprobar('Salida', salida(0.5), 0.875);
+    comprobar('Entrada', entradaSalida(0.25), 0.0625);
+    comprobar('Punto medio', entradaSalida(0.5), 0.5);
+    comprobar('Salida simétrica', entradaSalida(0.75), 0.9375);
+
+    const raiz = document.querySelector('div');
+    const estilo = raiz.querySelector('b').style;
+    const puntos = raiz.querySelectorAll('i');
+    const linea = raiz.querySelector('path');
+    const escena = crearEscena(raiz, [
+      { objetivo: 'b', propiedad: 'opacidad', de: 0, a: 1, desde: 0, hasta: 0.2 },
+      // Orden invertido para verificar que decide el inicio de la pista.
+      { objetivo: 'b', propiedad: '--alto', unidad: 'px', de: 20, a: 40, desde: 0.5, hasta: 1, curva: 'lineal' },
+      { objetivo: 'b', propiedad: '--alto', unidad: 'px', de: 5, a: 10, desde: 0.2, hasta: 0.4 },
+      { objetivo: 'i', propiedad: 'opacidad', de: 0, a: 1, desde: 0.1, hasta: 0.3, escalon: 0.2, curva: 'lineal' },
+      { objetivo: 'path', propiedad: 'trazo', de: 0, a: 1, desde: 0, hasta: 1, curva: k => k * k },
+      { objetivo: 'b', propiedad: 'giro', de: 0, a: 90, desde: 0, hasta: 1 },
+      { objetivo: 'b', propiedad: 'escala', de: 1, a: 2, desde: 0, hasta: 1 },
+      { objetivo: 'b', propiedad: 'y', de: 0, a: 8, desde: 0, hasta: 1 },
+      { objetivo: 'b', propiedad: 'x', de: 0, a: 12, desde: 0, hasta: 1 },
+      { desde: 0.2, hasta: 0.6, alAvanzar(k, elemento) { elemento.dataset.k = k; } }
+    ]);
+
+    function alto() {
+      return estilo.getPropertyValue('--alto');
+    }
+
+    comprobar('Antes de la primera pista', alto(), '5px');
+    for (const [t, valor] of [[0, 0], [0.1, 0.875], [0.5, 1], [1, 1]]) {
+      escena.irA(t);
+      comprobar('Opacidad en ' + t, estilo.opacity, valor);
+    }
+    comprobar('Orden de composición', estilo.transform, 'translate(12px, 8px) scale(2) rotate(90deg)');
+    comprobar('Final de la segunda pista', alto(), '40px');
+    escena.irA(0.75);
+    comprobar('Retroceso dentro de la segunda', alto(), '30px');
+    escena.irA(0.5);
+    comprobar('Inicio inclusivo', alto(), '20px');
+    comprobar('Longitud normalizada', linea.getAttribute('pathLength'), '1');
+    comprobar('Trazo con curva propia', linea.style.strokeDashoffset, 0.75);
+    escena.irA(0.45);
+    comprobar('Pausa entre pistas', alto(), '10px');
+    escena.irA(0.4);
+    comprobar('Función en la raíz con curva predeterminada', raiz.dataset.k, 0.875);
+    comprobar('Primer punto completo', puntos[0].style.opacity, 1);
+    comprobar('Segundo punto a medias', puntos[1].style.opacity, 0.5);
+    comprobar('Tercer punto pendiente', puntos[2].style.opacity, 0);
+    escena.irA(0.1);
+    comprobar('Retroceso al valor inicial', alto(), '5px');
+    comprobar('Misma opacidad al volver', estilo.opacity, 0.875);
+    escena.irA(0.6);
+    comprobar('Tercer punto a medias', puntos[2].style.opacity, 0.5);
+    escena.irA(2);
+    comprobar('Progreso limitado', escena.progreso, 1);
+
+    const total = lista.childElementCount;
+    document.querySelector('p').textContent = `${total - fallos} de ${total} correctas · ${fallos} fallos`;
+  </script>
+</body>
+</html>

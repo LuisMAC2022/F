@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Al desplazarte · Motor F</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <main class="recorrido">
+    <section>
+      <nav aria-label="Ejemplos">Motor F / 01 <a href="reloj.html">Ver con reloj ↗</a></nav>
+      <h1>Al desplazarte</h1>
+      <p>Un cuadrado avanza, se dibuja una curva y aparecen cinco puntos.</p>
+      <figure aria-hidden="true"></figure>
+      <p class="instruccion">Baja para avanzar y sube para retroceder.</p>
+      <noscript>Activa JavaScript para ver la animación.</noscript>
+    </section>
+  </main>
+  <script type="module">
+    import { crearDemo } from './escena-demo.js';
+    import { conScroll } from '../motor/conductores.js';
+
+    const escena = crearDemo(document.querySelector('figure'));
+    conScroll(escena, document.querySelector('main'));
+  </script>
+</body>
+</html>
